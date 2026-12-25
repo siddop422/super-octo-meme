@@ -349,7 +349,7 @@ int main() {
 
     // water grid: dense near the island, sparse toward the horizon
     Builder wb; const int G = 240;
-    auto g = [](int i) { float t = i * 2.f / G - 1; return t * (45 + 455 * t * t * t * t); };
+    auto g = [=](int i) { float t = i * 2.f / G - 1; return t * (45 + 455 * t * t * t * t); };
     for (int j = 0; j < G; j++) for (int i = 0; i < G; i++)
         wb.quad({g(i), 0, g(j)}, {g(i), 0, g(j + 1)}, {g(i + 1), 0, g(j + 1)}, {g(i + 1), 0, g(j)}, WHITE, 0);
     Mesh water = wb.make();
