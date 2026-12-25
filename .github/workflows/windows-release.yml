@@ -1,0 +1,75 @@
+name: Windows EXE Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure x64 Release build
+        run: cmake -S . -B build -A x64 -DCMAKE_BUILD_TYPE=Release -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+
+      - name: Compile Lighthouse Keeper
+        run: cmake --build build --config Release --parallel
+
+      - name: Package executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $exe = Get-ChildItem -Path build -Filter lighthouse.exe -Recurse | Select-Object -First 1
+          if (-not $exe) {
+            throw "Build succeeded but lighthouse.exe was not found."
+          }
+
+          Copy-Item $exe.FullName "dist/Lighthouse-Keeper.exe"
+
+          @"
+          LIGHTHOUSE KEEPER - WINDOWS x64
+
+          Run Lighthouse-Keeper.exe to start the game.
+          Controls:
+            WASD       Move
+            Mouse      Look around
+            Arrow keys Look around
+            Left Shift Run
+            Space      Jump
+            E          Splash water
+            V          Toggle first-person / third-person view
+            Escape     Quit
+
+          Built as a 64-bit Release executable.
+          "@ | Set-Content -Path "dist/README.txt" -Encoding utf8
+
+          Compress-Archive -Path "dist/Lighthouse-Keeper.exe", "dist/README.txt" -DestinationPath "dist/Lighthouse-Keeper-Windows-x64.zip" -Force
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lighthouse-Keeper-Windows-x64
+          path: |
+            dist/Lighthouse-Keeper.exe
+            dist/Lighthouse-Keeper-Windows-x64.zip
+            dist/README.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Lighthouse Keeper v1.0.${{ github.run_number }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            dist/Lighthouse-Keeper.exe
+            dist/Lighthouse-Keeper-Windows-x64.zip
+            dist/README.txt
